@@ -1,0 +1,6 @@
+# Configuration of the spelling check (https://github.com/crate-ci/typos).
+# If typos flags a correct word, add it below, e.g. `kripke = "kripke"`.
+[default.extend-words]
+
+[files]
+extend-exclude = ["*.svg", "LICENSE"]

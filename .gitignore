@@ -1,0 +1,7 @@
+# Generated PDFs
+*.pdf
+
+# Personal editor settings and OS files
+.vscode/
+.idea/
+.DS_Store

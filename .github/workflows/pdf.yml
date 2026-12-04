@@ -1,0 +1,54 @@
+# Builds the PDF on every push and pull request.
+# Pushing a tag such as v1.2.0 also publishes a GitHub Release with the PDF.
+name: PDF
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write # needed only to publish releases
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check spelling
+        uses: crate-ci/typos@v1.53.0
+
+      - uses: typst-community/setup-typst@v5
+        with:
+          typst-version: 0.15.1 # keep in sync with README.md
+          cache-dependency-path: src/lib.typ
+
+      # The commit date is used as "today", so the same commit always
+      # produces the same PDF.
+      - name: Compile PDF
+        run: |
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then tag="$GITHUB_REF_NAME"; else tag=""; fi
+          typst compile --ignore-system-fonts --input release-tag="$tag" \
+            src/main.typ arfv.pdf
+          typst compile --ignore-system-fonts src/showcase.typ showcase.pdf
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: arfv-pdf
+          path: |
+            arfv.pdf
+            showcase.pdf
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          date="$(date -d "@$(git log -1 --format=%ct)" +%d%m%y)"
+          name="ARFV-Notes_${GITHUB_REF_NAME}_${date}.pdf"
+          mv arfv.pdf "$name"
+          gh release create "$GITHUB_REF_NAME" "$name" --verify-tag --generate-notes
